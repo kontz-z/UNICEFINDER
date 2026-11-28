@@ -1,8 +1,9 @@
+
 /**
  * UNICEFINDER - API Utility & Common Helpers
  */
 
-const API_BASE = '';
+const API_BASE = 'https://unicefinder-api.onrender.com';
 
 /**
  * Get JWT token from localStorage
@@ -49,12 +50,15 @@ function clearAuth() {
  */
 function formatSessionDuration(ms) {
   if (!ms || ms < 0) return '';
+
   const totalSeconds = Math.floor(ms / 1000);
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
+
   if (hours > 0) return `${hours}h ${minutes}min`;
   if (minutes > 0) return `${minutes}min ${seconds}s`;
+
   return `${seconds}s`;
 }
 
@@ -70,13 +74,21 @@ function isLoggedIn() {
  */
 function isEmployee() {
   const user = getUser();
+
   if (!user) return false;
+
   const role = (user.role || '').toLowerCase();
-  return role === 'employee' || role === 'admin' || role === 'funcionario' || !!user.is_employee;
+
+  return (
+    role === 'employee' ||
+    role === 'admin' ||
+    role === 'funcionario' ||
+    !!user.is_employee
+  );
 }
 
 /**
- * Redirect user if not authenticated (or if not employee when required)
+ * Redirect user if not authenticated
  */
 function checkAuth(requireEmployee = false) {
   if (!isLoggedIn()) {
@@ -86,9 +98,11 @@ function checkAuth(requireEmployee = false) {
 
   if (requireEmployee && !isEmployee()) {
     showToast('Acesso restrito a funcionários do sistema.', 'error');
+
     setTimeout(() => {
       window.location.href = 'home.html';
     }, 1200);
+
     return false;
   }
 
@@ -99,15 +113,20 @@ function checkAuth(requireEmployee = false) {
  * API fetch wrapper with automatic JWT and JSON handling
  */
 async function apiRequest(endpoint, options = {}) {
-  const url = endpoint.startsWith('http') ? endpoint : `${API_BASE}${endpoint}`;
+  const url = endpoint.startsWith('http')
+    ? endpoint
+    : `${API_BASE}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
+
   const headers = options.headers ? { ...options.headers } : {};
 
   const token = getToken();
+
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
   const isFormData = options.body instanceof FormData;
+
   if (!isFormData && options.body && typeof options.body === 'object') {
     headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify(options.body);
@@ -121,16 +140,24 @@ async function apiRequest(endpoint, options = {}) {
 
     if (response.status === 401) {
       clearAuth();
+
       const currentPath = window.location.pathname;
-      if (!currentPath.endsWith('index.html') && !currentPath.endsWith('register.html') && currentPath !== '/') {
+
+      if (
+        !currentPath.endsWith('index.html') &&
+        !currentPath.endsWith('register.html') &&
+        currentPath !== '/'
+      ) {
         window.location.href = 'index.html';
       }
+
       throw new Error('Sessão expirada. Por favor, faça login novamente.');
     }
 
-    // Handle responses that might be empty or blob
     const contentType = response.headers.get('content-type') || '';
+
     let data;
+
     if (contentType.includes('application/json')) {
       data = await response.json();
     } else {
@@ -139,15 +166,18 @@ async function apiRequest(endpoint, options = {}) {
 
     if (!response.ok) {
       let errMsg = 'Erro na requisição';
+
       if (typeof data === 'object' && data !== null) {
         errMsg = data.error || data.message || errMsg;
       } else if (typeof data === 'string' && data.length > 0) {
         errMsg = data;
       }
+
       throw new Error(errMsg);
     }
 
     return data;
+
   } catch (err) {
     console.error(`Erro em apiRequest [${endpoint}]:`, err);
     throw err;
@@ -159,6 +189,7 @@ async function apiRequest(endpoint, options = {}) {
  */
 function showToast(message, type = 'info') {
   let container = document.getElementById('toast-container');
+
   if (!container) {
     container = document.createElement('div');
     container.id = 'toast-container';
@@ -177,76 +208,90 @@ function showToast(message, type = 'info') {
   };
 
   const icon = iconMap[type] || 'ℹ';
+
   toast.innerHTML = `<span>${icon}</span><span>${escapeHtml(message)}</span>`;
+
   container.appendChild(toast);
 
   setTimeout(() => {
     toast.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
     toast.style.opacity = '0';
     toast.style.transform = 'translateY(-10px)';
+
     setTimeout(() => {
       if (toast.parentNode) {
         toast.parentNode.removeChild(toast);
       }
     }, 300);
+
   }, 3500);
 }
 
 /**
- * Convert date string to Portuguese relative time ("há 2 horas", "ontem", etc.)
+ * Convert date string to Portuguese relative time
  */
 function timeAgo(dateString) {
   if (!dateString) return 'Data desconhecida';
 
   const date = new Date(dateString);
+
   if (isNaN(date.getTime())) return dateString;
 
   const now = new Date();
   const seconds = Math.floor((now - date) / 1000);
 
-  if (seconds < 60) {
-    return 'agora mesmo';
-  }
+  if (seconds < 60) return 'agora mesmo';
 
   const minutes = Math.floor(seconds / 60);
+
   if (minutes < 60) {
     return minutes === 1 ? 'há 1 minuto' : `há ${minutes} minutos`;
   }
 
   const hours = Math.floor(minutes / 60);
+
   if (hours < 24) {
     return hours === 1 ? 'há 1 hora' : `há ${hours} horas`;
   }
 
   const days = Math.floor(hours / 24);
+
   if (days === 1) {
-    const timeStr = date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const timeStr = date.toLocaleTimeString('pt-BR', {
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+
     return `ontem às ${timeStr}`;
   }
-  if (days < 7) {
-    return `há ${days} dias`;
-  }
+
+  if (days < 7) return `há ${days} dias`;
 
   const weeks = Math.floor(days / 7);
+
   if (weeks < 4) {
     return weeks === 1 ? 'há 1 semana' : `há ${weeks} semanas`;
   }
 
   const months = Math.floor(days / 30);
+
   if (months < 12) {
     return months === 1 ? 'há 1 mês' : `há ${months} meses`;
   }
 
   const years = Math.floor(days / 365);
+
   return years === 1 ? 'há 1 ano' : `há ${years} anos`;
 }
 
 /**
- * Format date string into DD/MM/YYYY or DD/MM/YYYY às HH:mm
+ * Format date string
  */
 function formatDate(dateString, includeTime = false) {
   if (!dateString) return 'Não informada';
+
   const date = new Date(dateString);
+
   if (isNaN(date.getTime())) return dateString;
 
   const day = String(date.getDate()).padStart(2, '0');
@@ -256,6 +301,7 @@ function formatDate(dateString, includeTime = false) {
   if (includeTime) {
     const hours = String(date.getHours()).padStart(2, '0');
     const minutes = String(date.getMinutes()).padStart(2, '0');
+
     return `${day}/${month}/${year} às ${hours}:${minutes}`;
   }
 
@@ -267,24 +313,38 @@ function formatDate(dateString, includeTime = false) {
  */
 function getInitials(name) {
   if (!name || typeof name !== 'string') return 'UF';
+
   const parts = name.trim().split(/\s+/).filter(Boolean);
+
   if (parts.length === 0) return 'UF';
   if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
 /**
- * Format photo URL or return standard placeholder
+ * Format photo URL
  */
 function formatPhotoUrl(photoUrl) {
   if (!photoUrl) return null;
-  if (photoUrl.startsWith('http://') || photoUrl.startsWith('https://') || photoUrl.startsWith('data:')) {
+
+  if (
+    photoUrl.startsWith('http://') ||
+    photoUrl.startsWith('https://') ||
+    photoUrl.startsWith('data:')
+  ) {
     return photoUrl;
   }
+
+  if (photoUrl.startsWith('/uploads/')) {
+    return `${API_BASE}${photoUrl}`;
+  }
+
   if (photoUrl.startsWith('/')) {
     return photoUrl;
   }
-  return `/${photoUrl}`;
+
+  return `${API_BASE}/${photoUrl}`;
 }
 
 /**
@@ -292,22 +352,42 @@ function formatPhotoUrl(photoUrl) {
  */
 function getStatusBadge(status) {
   const map = {
-    pending_approval: { label: 'Aguardando aprovação', class: 'badge-pending' },
-    approved: { label: 'Aguardando resposta', class: 'badge-approved' },
-    claimed: { label: 'Reivindicado', class: 'badge-claimed' },
-    collected: { label: 'Devolvido', class: 'badge-collected' },
-    archived: { label: 'Arquivado', class: 'badge-archived' }
+    pending_approval: {
+      label: 'Aguardando aprovação',
+      class: 'badge-pending'
+    },
+    approved: {
+      label: 'Aguardando resposta',
+      class: 'badge-approved'
+    },
+    claimed: {
+      label: 'Reivindicado',
+      class: 'badge-claimed'
+    },
+    collected: {
+      label: 'Devolvido',
+      class: 'badge-collected'
+    },
+    archived: {
+      label: 'Arquivado',
+      class: 'badge-archived'
+    }
   };
 
-  const item = map[status] || { label: status || 'Desconhecido', class: 'badge-archived' };
+  const item = map[status] || {
+    label: status || 'Desconhecido',
+    class: 'badge-archived'
+  };
+
   return `<span class="badge ${item.class}">${item.label}</span>`;
 }
 
 /**
- * Render standard Bottom Navigation bar on pages
+ * Render standard Bottom Navigation bar
  */
 function setupBottomNav(activePage = 'home') {
   const container = document.getElementById('bottomNav');
+
   if (!container) return;
 
   const isEmp = isEmployee();
@@ -339,8 +419,16 @@ function setupBottomNav(activePage = 'home') {
 /**
  * Universal confirmation modal helper
  */
-function showModal({ title, message, confirmText = 'Confirmar', cancelText = 'Cancelar', isDanger = false, onConfirm }) {
+function showModal({
+  title,
+  message,
+  confirmText = 'Confirmar',
+  cancelText = 'Cancelar',
+  isDanger = false,
+  onConfirm
+}) {
   let modalEl = document.getElementById('globalModal');
+
   if (!modalEl) {
     modalEl = document.createElement('div');
     modalEl.id = 'globalModal';
@@ -356,8 +444,12 @@ function showModal({ title, message, confirmText = 'Confirmar', cancelText = 'Ca
       <h3 class="modal-title">${escapeHtml(title)}</h3>
       <p class="modal-message">${escapeHtml(message)}</p>
       <div class="modal-actions">
-        <button type="button" class="btn btn-outline" id="modalCancelBtn">${escapeHtml(cancelText)}</button>
-        <button type="button" class="btn ${isDanger ? 'btn-danger' : 'btn-primary'}" id="modalConfirmBtn">${escapeHtml(confirmText)}</button>
+        <button type="button" class="btn btn-outline" id="modalCancelBtn">
+          ${escapeHtml(cancelText)}
+        </button>
+        <button type="button" class="btn ${isDanger ? 'btn-danger' : 'btn-primary'}" id="modalConfirmBtn">
+          ${escapeHtml(confirmText)}
+        </button>
       </div>
     </div>
   `;
@@ -369,12 +461,14 @@ function showModal({ title, message, confirmText = 'Confirmar', cancelText = 'Ca
   };
 
   document.getElementById('modalCancelBtn').onclick = close;
+
   modalEl.onclick = (e) => {
     if (e.target === modalEl) close();
   };
 
   document.getElementById('modalConfirmBtn').onclick = async () => {
     close();
+
     if (typeof onConfirm === 'function') {
       try {
         await onConfirm();
@@ -390,6 +484,7 @@ function showModal({ title, message, confirmText = 'Confirmar', cancelText = 'Ca
  */
 function escapeHtml(str) {
   if (str === null || str === undefined) return '';
+
   return String(str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
