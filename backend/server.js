@@ -1,7 +1,10 @@
+
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
+const pool = require('./config/database');
+
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 // Importação das rotas da API
@@ -17,9 +20,10 @@ const PORT = process.env.PORT || 3000;
 
 // Garante que o diretório de uploads exista
 const uploadsPath = path.join(__dirname, 'uploads');
+
 if (!fs.existsSync(uploadsPath)) {
   fs.mkdirSync(uploadsPath, { recursive: true });
-  console.log('[Server] Diretório de uploads criado com sucesso.');
+  console.log('[Server] Diretório de uploads criado.');
 }
 
 // Configuração de middlewares globais
@@ -27,17 +31,17 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Servir arquivos de uploads publicamente sob a rota /uploads
+// Servir arquivos de uploads
 app.use('/uploads', express.static(uploadsPath));
 
-// Rotas da API (antes dos arquivos estáticos)
+// Rotas da API
 app.use('/api/auth', authRoutes);
 app.use('/api/items', itemRoutes);
 app.use('/api/claims', claimRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/logs', logRoutes);
 
-// Rota de status da API
+// Rota de status
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'online',
@@ -46,29 +50,27 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Middleware para tratamento de rotas não encontradas na API
+// Tratamento de rotas de API não encontradas
 app.use('/api/*', (req, res) => {
   res.status(404).json({
     error: 'Endpoint da API não encontrado.'
   });
 });
 
-// ============================================================
-// DETECÇÃO AUTOMÁTICA DE DISPOSITIVO (Mobile vs Desktop)
-// ============================================================
+// Caminhos dos frontends
 const mobilePath = path.join(__dirname, '../frontend');
 const desktopPath = path.join(__dirname, '../desktop/dist');
 
-/**
- * Detecta se o User-Agent é de um dispositivo móvel
- */
 function isMobileDevice(userAgent) {
   if (!userAgent) return false;
-  const mobileRegex = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|mobile|CriOS/i;
+
+  const mobileRegex =
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|mobile|CriOS/i;
+
   return mobileRegex.test(userAgent);
 }
 
-// Servir arquivos estáticos do desktop (React build)
+// Servir arquivos estáticos do desktop
 if (fs.existsSync(desktopPath)) {
   app.use('/desktop', express.static(desktopPath));
 }
@@ -78,66 +80,78 @@ if (fs.existsSync(mobilePath)) {
   app.use('/mobile', express.static(mobilePath));
 }
 
-// Rota raiz: detecta dispositivo e redireciona
+// Rota raiz
 app.get('/', (req, res) => {
   const ua = req.headers['user-agent'] || '';
 
   if (isMobileDevice(ua)) {
-    // Mobile → servir versão HTML/CSS/JS
-    return res.sendFile(path.join(mobilePath, 'index.html'));
-  } else {
-    // Desktop → servir versão React
-    if (fs.existsSync(path.join(desktopPath, 'index.html'))) {
-      return res.sendFile(path.join(desktopPath, 'index.html'));
-    }
-    // Fallback para mobile se desktop não estiver buildado
     return res.sendFile(path.join(mobilePath, 'index.html'));
   }
+
+  if (fs.existsSync(path.join(desktopPath, 'index.html'))) {
+    return res.sendFile(path.join(desktopPath, 'index.html'));
+  }
+
+  return res.sendFile(path.join(mobilePath, 'index.html'));
 });
 
-// Para todas as outras rotas sem extensão (SPA do React e páginas mobile)
+// Rotas restantes
 app.get('*', (req, res) => {
   const ua = req.headers['user-agent'] || '';
   const requestedPath = req.path;
 
-  // Se pede explicitamente um arquivo mobile (.html)
   if (requestedPath.startsWith('/mobile')) {
-    const filePath = path.join(mobilePath, requestedPath.replace('/mobile', ''));
-    if (fs.existsSync(filePath)) return res.sendFile(filePath);
+    const filePath = path.join(
+      mobilePath,
+      requestedPath.replace('/mobile', '')
+    );
+
+    if (fs.existsSync(filePath)) {
+      return res.sendFile(filePath);
+    }
   }
 
-  // Se pede explicitamente o desktop
   if (requestedPath.startsWith('/desktop')) {
     return res.sendFile(path.join(desktopPath, 'index.html'));
   }
 
-  // Se é um arquivo com extensão (css, js, img, etc.), tentar servir dos dois
   if (path.extname(requestedPath)) {
-    // Primeiro tenta no mobile
     const mobileFile = path.join(mobilePath, requestedPath);
-    if (fs.existsSync(mobileFile)) return res.sendFile(mobileFile);
-    // Depois no desktop
+
+    if (fs.existsSync(mobileFile)) {
+      return res.sendFile(mobileFile);
+    }
+
     const desktopFile = path.join(desktopPath, requestedPath);
-    if (fs.existsSync(desktopFile)) return res.sendFile(desktopFile);
+
+    if (fs.existsSync(desktopFile)) {
+      return res.sendFile(desktopFile);
+    }
   }
 
-  // Páginas sem extensão: detectar dispositivo
   if (isMobileDevice(ua)) {
-    // Mobile: se existe o .html, servir
-    const htmlFile = path.join(mobilePath, requestedPath.endsWith('.html') ? requestedPath : requestedPath + '.html');
-    if (fs.existsSync(htmlFile)) return res.sendFile(htmlFile);
-    // Fallback: index.html do mobile
-    return res.sendFile(path.join(mobilePath, 'index.html'));
-  } else {
-    // Desktop: sempre servir index.html (React Router cuida das rotas)
-    if (fs.existsSync(path.join(desktopPath, 'index.html'))) {
-      return res.sendFile(path.join(desktopPath, 'index.html'));
+    const htmlFile = path.join(
+      mobilePath,
+      requestedPath.endsWith('.html')
+        ? requestedPath
+        : requestedPath + '.html'
+    );
+
+    if (fs.existsSync(htmlFile)) {
+      return res.sendFile(htmlFile);
     }
+
     return res.sendFile(path.join(mobilePath, 'index.html'));
   }
+
+  if (fs.existsSync(path.join(desktopPath, 'index.html'))) {
+    return res.sendFile(path.join(desktopPath, 'index.html'));
+  }
+
+  return res.sendFile(path.join(mobilePath, 'index.html'));
 });
 
-// Middleware global para tratamento de erros
+// Middleware global de erros
 app.use((err, req, res, next) => {
   console.error('[Server Error]', err);
 
@@ -146,7 +160,9 @@ app.use((err, req, res, next) => {
   }
 
   if (err.code === 'LIMIT_FILE_SIZE') {
-    return res.status(400).json({ error: 'O arquivo enviado excede o limite máximo permitido (10MB).' });
+    return res.status(400).json({
+      error: 'O arquivo enviado excede o limite máximo permitido (10MB).'
+    });
   }
 
   res.status(500).json({
@@ -154,17 +170,53 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Inicialização do servidor HTTP (0.0.0.0 necessário para Railway/containers)
-const HOST = process.env.HOST || '0.0.0.0';
-app.listen(PORT, HOST, () => {
-  console.log(`=======================================================`);
-  console.log(`  UniceFinder Backend rodando na porta ${PORT}`);
-  console.log(`  URL: http://localhost:${PORT}`);
-  console.log(`  📱 Mobile: http://localhost:${PORT}/mobile`);
-  console.log(`  💻 Desktop: http://localhost:${PORT}/desktop`);
-  console.log(`  🔄 Auto-detect na raiz: http://localhost:${PORT}`);
-  console.log(`  Uploads: ${uploadsPath}`);
-  console.log(`=======================================================`);
-});
+// Criação automática da tabela de auditoria
+async function initializeAuditLogs() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS audit_logs (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      user_id INT NULL,
+      user_name VARCHAR(100) NULL,
+      user_email VARCHAR(150) NULL,
+      action VARCHAR(100) NOT NULL,
+      entity_type VARCHAR(50) NULL,
+      entity_id INT NULL,
+      details TEXT NULL,
+      ip_address VARCHAR(45) NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_audit_created_at (created_at),
+      INDEX idx_audit_user_id (user_id),
+      INDEX idx_audit_action (action)
+    )
+  `);
+
+  console.log('[AuditLog] Tabela audit_logs verificada/criada com sucesso.');
+}
+
+// Inicialização do servidor
+async function startServer() {
+  try {
+    await initializeAuditLogs();
+  } catch (error) {
+    console.error(
+      '[AuditLog] Não foi possível inicializar a tabela:',
+      error.message
+    );
+  }
+
+  const HOST = process.env.HOST || '0.0.0.0';
+
+  app.listen(PORT, HOST, () => {
+    console.log('=======================================================');
+    console.log(`  UniceFinder Backend rodando na porta ${PORT}`);
+    console.log(`  URL: http://localhost:${PORT}`);
+    console.log(`  Mobile: http://localhost:${PORT}/mobile`);
+    console.log(`  Desktop: http://localhost:${PORT}/desktop`);
+    console.log(`  Uploads: ${uploadsPath}`);
+    console.log('=======================================================');
+  });
+}
+
+startServer();
 
 module.exports = app;
