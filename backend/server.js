@@ -3,6 +3,9 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
+const { execFile } = require('child_process');
+const { promisify } = require('util');
+const execFileAsync = promisify(execFile);
 const pool = require('./config/database');
 
 require('dotenv').config({ path: path.join(__dirname, '.env') });
@@ -196,25 +199,33 @@ async function initializeAuditLogs() {
 // Inicialização do servidor
 async function startServer() {
   try {
-    await initializeAuditLogs();
-  } catch (error) {
-    console.error(
-      '[AuditLog] Não foi possível inicializar a tabela:',
-      error.message
+    console.log('[Database] Inicializando schema do banco...');
+    const result = await execFileAsync(
+      process.execPath,
+      [path.join(__dirname, 'init-db.js')],
+      { cwd: __dirname, maxBuffer: 10 * 1024 * 1024 }
     );
+
+    if (result.stdout) console.log(result.stdout.trim());
+    if (result.stderr) console.error(result.stderr.trim());
+
+    await initializeAuditLogs();
+
+    const HOST = process.env.HOST || '0.0.0.0';
+
+    app.listen(PORT, HOST, () => {
+      console.log('=======================================================');
+      console.log(`  UniceFinder Backend rodando na porta ${PORT}`);
+      console.log(`  URL: http://localhost:${PORT}`);
+      console.log(`  Mobile: http://localhost:${PORT}/mobile`);
+      console.log(`  Desktop: http://localhost:${PORT}/desktop`);
+      console.log(`  Uploads: ${uploadsPath}`);
+      console.log('=======================================================');
+    });
+  } catch (error) {
+    console.error('[Database] Falha ao inicializar o banco. Servidor não será iniciado:', error.message);
+    process.exit(1);
   }
-
-  const HOST = process.env.HOST || '0.0.0.0';
-
-  app.listen(PORT, HOST, () => {
-    console.log('=======================================================');
-    console.log(`  UniceFinder Backend rodando na porta ${PORT}`);
-    console.log(`  URL: http://localhost:${PORT}`);
-    console.log(`  Mobile: http://localhost:${PORT}/mobile`);
-    console.log(`  Desktop: http://localhost:${PORT}/desktop`);
-    console.log(`  Uploads: ${uploadsPath}`);
-    console.log('=======================================================');
-  });
 }
 
 startServer();
