@@ -60,9 +60,9 @@ jobs:
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
             <meta name="theme-color" content="#170d2b">
-            <meta name="description" content="Central de acesso aos ambientes do UniceFinder.">
+            <meta name="description" content="Acesso oficial ao sistema UniceFinder.">
 
-            <title>UNICEFINDER | Central de acesso</title>
+            <title>UNICEFINDER | Acesso ao sistema</title>
 
             <link rel="icon" href="./assets/logo.png">
             <link rel="apple-touch-icon" href="./assets/icon-192.png">
@@ -275,7 +275,7 @@ jobs:
                 >
 
                 <h1>UNICEFINDER</h1>
-                <p class="sub">Central de acesso aos ambientes do projeto</p>
+                <p class="sub">Acesso oficial ao sistema UniceFinder</p>
 
                 <div class="summary">
                   <span class="pulse" id="summary-dot"></span>
@@ -284,58 +284,20 @@ jobs:
               </header>
 
               <section class="cards" id="environment-list">
-
                 <a class="site"
-                   href="https://squalid-orb-gxrqrpgg5jr6h96rp-3000.app.github.dev/"
+                   href="https://unicefinder-api.onrender.com/home.html"
                    target="_blank"
-                   rel="noopener noreferrer"
-                   data-health="https://squalid-orb-gxrqrpgg5jr6h96rp-3000.app.github.dev/api/health">
-
+                   rel="noopener noreferrer">
                   <span class="symbol">⌂</span>
                   <span class="info">
-                    <span class="name">Squalid Orb</span>
-                    <span class="desc">Ambiente original</span>
+                    <span class="name">UniceFinder — Sistema oficial</span>
+                    <span class="desc">Acessar o sistema completo de achados e perdidos</span>
                   </span>
-                  <span class="status" data-status>
-                    <i class="dot"></i> Verificando
-                  </span>
-                  <span class="arrow">↗</span>
-                </a>
-
-                <a class="site"
-                   href="https://musical-meme-w67x9w9xxpg3vg5q-3000.app.github.dev/"
-                   target="_blank"
-                   rel="noopener noreferrer"
-                   data-health="https://musical-meme-w67x9w9xxpg3vg5q-3000.app.github.dev/api/health">
-
-                  <span class="symbol">◇</span>
-                  <span class="info">
-                    <span class="name">Musical Meme</span>
-                    <span class="desc">Ambiente alternativo</span>
-                  </span>
-                  <span class="status" data-status>
-                    <i class="dot"></i> Verificando
+                  <span class="status online">
+                    <i class="dot"></i> ONLINE
                   </span>
                   <span class="arrow">↗</span>
                 </a>
-
-                <a class="site"
-                   href="https://studious-space-zebra-xr4q7xj9qq6pfp764-3000.app.github.dev/"
-                   target="_blank"
-                   rel="noopener noreferrer"
-                   data-health="https://studious-space-zebra-xr4q7xj9qq6pfp764-3000.app.github.dev/api/health">
-
-                  <span class="symbol">✦</span>
-                  <span class="info">
-                    <span class="name">Studious Space Zebra</span>
-                    <span class="desc">Ambiente atual</span>
-                  </span>
-                  <span class="status" data-status>
-                    <i class="dot"></i> Verificando
-                  </span>
-                  <span class="arrow">↗</span>
-                </a>
-
               </section>
 
               <div class="install-area">
@@ -355,72 +317,6 @@ jobs:
             </main>
 
             <script>
-              const list=document.getElementById("environment-list");
-              const cards=[...document.querySelectorAll("[data-health]")];
-
-              async function check(card){
-                const badge=card.querySelector("[data-status]");
-                const controller=new AbortController();
-                const timeout=setTimeout(()=>controller.abort(),8000);
-
-                badge.className="status";
-                badge.innerHTML='<i class="dot"></i> Verificando';
-
-                try{
-                  const response=await fetch(card.dataset.health,{
-                    cache:"no-store",
-                    mode:"cors",
-                    signal:controller.signal
-                  });
-
-                  if(!response.ok)throw new Error();
-
-                  const data=await response.json();
-                  if(data.status!=="online")throw new Error();
-
-                  badge.className="status online";
-                  badge.innerHTML='<i class="dot"></i> ONLINE';
-                  card.dataset.state="online";
-
-                }catch(_){
-                  badge.className="status offline";
-                  badge.innerHTML='<i class="dot"></i> OFFLINE';
-                  card.dataset.state="offline";
-
-                }finally{
-                  clearTimeout(timeout);
-                }
-              }
-
-              async function refreshStatuses(){
-                await Promise.all(cards.map(check));
-
-                const sorted=[...cards].sort((a,b)=>{
-                  const aOnline=a.dataset.state==="online"?1:0;
-                  const bOnline=b.dataset.state==="online"?1:0;
-                  return bOnline-aOnline;
-                });
-
-                sorted.forEach(card=>list.appendChild(card));
-
-                const online=cards.filter(
-                  card=>card.dataset.state==="online"
-                ).length;
-
-                const summary=document.getElementById("summary-text");
-                const dot=document.getElementById("summary-dot");
-
-                summary.textContent=online+" de 3 ambientes online";
-
-                dot.style.background=
-                  online===3?"#35d995":
-                  online===0?"#ff626e":
-                  "#e8b75a";
-              }
-
-              refreshStatuses();
-              setInterval(refreshStatuses,30000);
-
               let deferredPrompt=null;
               const installButton=document.getElementById("install-button");
               const installHelp=document.getElementById("install-help");
@@ -469,7 +365,7 @@ jobs:
           cat > public/manifest.webmanifest <<'JSON'
           {
             "id": "/UNICEFINDER/",
-            "name": "UniceFinder - Central de acesso",
+            "name": "UniceFinder",
             "short_name": "UniceFinder",
             "description": "Central de acesso aos ambientes do UniceFinder.",
             "lang": "pt-BR",
@@ -499,7 +395,7 @@ jobs:
       - name: Create Service Worker
         run: |
           cat > public/sw.js <<'JS'
-          const CACHE_NAME="unicefinder-portal-v1";
+          const CACHE_NAME="unicefinder-portal-v2";
           const BASE="/UNICEFINDER/";
 
           const APP_FILES=[
